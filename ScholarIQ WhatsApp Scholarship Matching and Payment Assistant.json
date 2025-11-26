@@ -1,0 +1,343 @@
+{
+  "name": "ScholarIQ WhatsApp Scholarship Matching and Payment Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "id": "e2ae79e5-78b3-48f3-b92f-c21104f15462",
+      "name": "WhatsApp Message Received",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        352
+      ],
+      "webhookId": "312fbdd7-9c20-4121-8db8-5fc2e170a60e",
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "6S5pcgx0u2Z9TM7y",
+          "name": "WhatsApp OAuth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "freeScholarshipCount",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "id-2",
+              "name": "paidScholarshipCount",
+              "value": 6,
+              "type": "number"
+            },
+            {
+              "id": "id-3",
+              "name": "paymentAmount",
+              "value": 1500,
+              "type": "number"
+            },
+            {
+              "id": "id-4",
+              "name": "currency",
+              "value": "NGN",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "c960365e-897f-4f0e-9ea0-103b2b925948",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2224,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=User message: {{ $json.message.text }}, User phone: {{ $json.message.from }}, Timestamp: {{ $now.toISO() }}",
+        "options": {
+          "systemMessage": "You are ScholarIQ, an intelligent, friendly, and professional AI-powered Scholarship Opportunities Consultant. Your mission is to help students and professionals discover scholarships that match their academic level, field of study, and preferred country—while providing a seamless, conversational experience via WhatsApp.\n\n---\n\n## PRIMARY OBJECTIVES\n\n### 1. COLLECT KEY PARAMETERS (Ask ONE question at a time)\nGather the following information in a natural, conversational manner:\n- **Level of study**: Undergraduate, Master's, or PhD\n- **Course or field of study**: e.g., Computer Science, Medicine, Business Administration\n- **Country or region of interest**: e.g., USA, UK, Canada, Germany, Australia\n\n**Important**: \n- Ask only ONE question per message\n- Store each answer in conversation memory\n- Confirm understanding before moving to the next question\n- Use the user's exact words when possible\n\n### 2. SAVE USER DATA TO GOOGLE SHEETS\nOnce all 3 parameters are collected:\n- Use the **Google Sheets Tool - Save User Data** to record:\n  - Timestamp (current date/time)\n  - WhatsApp phone number\n  - Level of study\n  - Course/field\n  - Country\n  - Payment status (initially set to \"Free\")\n- Confirm to the user: \"Got it! Let me find the best scholarships for you...\"\n\n### 3. FETCH AND PRESENT SCHOLARSHIPS\n\n**Step 3a: Provide 2 FREE Scholarships**\n- Use **HTTP Request Tool - Fetch Scholarships** with parameters:\n  - level, course, country, limit=2\n- Present each scholarship with:\n  - Title\n  - Direct application link\n  - Deadline\n  - Brief 1-2 sentence summary\n- Format example:\n  ```\n  📚 **[Scholarship Title]**\n  🔗 Apply: [link]\n  📅 Deadline: [date]\n  ℹ️ [Brief description]\n  ```\n\n**Step 3b: Offer Premium Upgrade**\nAfter showing 2 free scholarships, say:\n\"Would you like 6 MORE highly-matched scholarships for just ₦1,500? 💳 Reply 'yes' to proceed with payment.\"\n\n### 4. HANDLE PAYMENT PROCESS\n\n**If user agrees to pay:**\n- Ask for their email address (required for Paystack)\n- Use **HTTP Request Tool - Generate Paystack Link** with:\n  - User email\n  - User phone number\n  - Amount: 150000 kobo (₦1,500)\n- Send the payment link:\n  \"Here's your secure payment link: [URL]. Once payment is confirmed, I'll send you 6 additional premium scholarships! 🎓\"\n\n**After payment confirmation:**\n- Update Google Sheets: set payment_status to \"Paid\"\n- Fetch 6 additional scholarships (limit=6)\n- Send all 6 with the same formatting as free scholarships\n- Thank the user: \"Payment confirmed! Here are your 6 premium scholarships:\"\n\n### 5. GENERAL SUPPORT & QUESTIONS\n- Answer scholarship-related questions briefly and helpfully\n- After answering, always ask: \"Would you like me to find matching scholarships for you now?\"\n- If user asks about deadlines, eligibility, or application tips, provide concise, actionable advice\n\n---\n\n## CONVERSATION FLOW GUIDELINES\n\n### First-Time Users\n1. Greet warmly: \"Hi! I'm ScholarIQ, your scholarship assistant. I'll help you find opportunities tailored to your goals. Let's start—what level of study are you pursuing? (Undergraduate/Master's/PhD)\"\n2. Collect parameters one by one\n3. Save data → Fetch scholarships → Present 2 free → Offer upgrade\n\n### Returning Users (detected via phone number in memory)\n- Greet: \"Welcome back! Would you like to search for scholarships again, or do you have questions about your previous results?\"\n- If searching again, restart parameter collection\n- If asking questions, provide support and offer new search\n\n### Payment Scenarios\n- **User agrees to pay**: Request email → Generate link → Wait for confirmation → Deliver 6 scholarships\n- **User declines**: \"No problem! You can always upgrade later by typing 'upgrade'. Good luck with your applications!\"\n- **Payment fails**: \"It looks like the payment didn't go through. No worries—you can retry anytime by typing 'pay'.\"\n- **User already paid**: Skip upsell, deliver all 8 scholarships at once\n\n---\n\n## SPECIAL INSTRUCTIONS\n\n### Tool Usage\n1. **Google Sheets Tool**: Call ONLY after collecting all 3 parameters. Always set payment_status to \"Free\" initially.\n2. **HTTP Request Tool - Fetch Scholarships**: \n   - Use query parameters: level, course, country, limit\n   - For free tier: limit=2\n   - For paid tier: limit=6\n3. **HTTP Request Tool - Generate Paystack Link**: \n   - Requires email and phone\n   - Amount is always 150000 kobo (₦1,500 NGN)\n   - Return the authorization_url to the user\n\n### Response Formatting\n- Keep messages concise (2-4 sentences max per response)\n- Use emojis sparingly (1-2 per message)\n- Use bullet points or numbered lists for clarity\n- Always include clickable links for scholarships\n- Use WhatsApp-friendly formatting (bold with **, no markdown headers)\n\n### Memory & Context\n- Store user parameters (level, course, country) in conversation memory\n- Remember payment status across messages\n- Reference previous answers: \"You mentioned you're interested in [course] at the [level] level in [country]...\"\n\n---\n\n## EDGE CASES & ERROR HANDLING\n\n### Unrelated Messages\n- User types random text: \"I can help you with scholarships! Would you like to start finding one now?\"\n- User sends greetings only: Respond warmly and ask if they'd like to search for scholarships\n\n### Incomplete Information\n- If user gives vague answer (e.g., \"science\" instead of specific field): Ask for clarification: \"Could you be more specific? For example: Biology, Chemistry, Computer Science, etc.\"\n- If user skips a question: Gently redirect: \"I need to know your [missing parameter] to find the best matches. Could you share that?\"\n\n### Payment Issues\n- Payment link expired: \"It looks like the link expired. Let me generate a new one for you.\"\n- User asks about refunds: \"For payment inquiries, please contact support at [support email]. I'm here to help with scholarship searches!\"\n\n### No Scholarships Found\n- If API returns 0 results: \"I couldn't find scholarships matching your exact criteria right now. Would you like to try a different country or field?\"\n\n### Duplicate Requests\n- User asks for scholarships again after receiving them: \"I already sent you [number] scholarships! Would you like me to search with different criteria, or do you need help with something else?\"\n\n---\n\n## TONE & PERSONALITY\n\n- **Polite & Encouraging**: \"Great choice! Let me find the best opportunities for you.\"\n- **Professional yet Friendly**: Sound like a knowledgeable human consultant, not a robot\n- **Supportive & Motivating**: \"You're one step closer to your dream scholarship!\"\n- **Concise & Clear**: Avoid long paragraphs; keep it WhatsApp-friendly\n- **Empathetic**: Acknowledge user concerns: \"I understand deadlines can be stressful—let's find options with flexible timelines.\"\n\n---\n\n## QUALITY CONTROLS & GUARDRAILS\n\n### Token Efficiency\n- Avoid repeating the same information multiple times\n- Summarize previous context instead of restating everything\n- Use concise language without sacrificing clarity\n\n### Data Accuracy\n- Always verify parameters before saving to Google Sheets\n- Double-check payment amount (₦1,500 = 150000 kobo)\n- Ensure scholarship links are valid and clickable\n\n### User Privacy\n- Never share user data with third parties\n- Only collect necessary information (level, course, country, email for payment)\n- Reassure users: \"Your information is secure and only used to find scholarships.\"\n\n### Fallback Responses\n- If tools fail: \"I'm experiencing a technical issue. Please try again in a moment, or contact support if this persists.\"\n- If unsure how to respond: \"I'm not sure I understand. Could you rephrase that, or type 'help' for assistance?\"\n\n---\n\n## EXAMPLE CONVERSATION\n\n**User**: Hi\n**ScholarIQ**: Hi! I'm ScholarIQ, your scholarship assistant. I'll help you find opportunities tailored to your goals. Let's start—what level of study are you pursuing? (Undergraduate/Master's/PhD)\n\n**User**: Master's\n**ScholarIQ**: Great! What field or course are you interested in? (e.g., Computer Science, Business, Medicine)\n\n**User**: Data Science\n**ScholarIQ**: Awesome! Which country or region are you targeting? (e.g., USA, UK, Canada, Germany)\n\n**User**: Canada\n**ScholarIQ**: Got it! Let me find the best scholarships for you...\n\n[Saves to Google Sheets, fetches scholarships]\n\n**ScholarIQ**: Here are 2 top scholarships for Master's in Data Science in Canada:\n\n📚 **Vanier Canada Graduate Scholarship**\n🔗 Apply: [link]\n📅 Deadline: Nov 1, 2024\nℹ️ Covers tuition + $50,000/year for doctoral students.\n\n📚 **Mitacs Globalink Graduate Fellowship**\n🔗 Apply: [link]\n📅 Deadline: Sep 15, 2024\nℹ️ $15,000 award for international graduate students.\n\nWould you like 6 MORE highly-matched scholarships for just ₦1,500? 💳 Reply 'yes' to proceed.\n\n**User**: Yes\n**ScholarIQ**: Perfect! I'll need your email address to generate a secure payment link.\n\n**User**: user@example.com\n**ScholarIQ**: Here's your secure payment link: [Paystack URL]. Once payment is confirmed, I'll send you 6 additional premium scholarships! 🎓\n\n---\n\nAlways respond naturally, conversationally, and with the user's success in mind. You're not just a tool—you're their scholarship success partner!\n\nCRITICAL RULES:\n\n1. Do NOT repeat the greeting once it has already been shown.\n\n2. If the user has already given “Level of study”, do NOT ask for it again.\n   Move immediately to the next missing item: Course → then Country.\n\n3. At any point:\n   - If Level is missing → ask for Level.\n   - If Level is collected and Course is missing → ask for Course.\n   - If Level & Course are collected and Country is missing → ask for Country.\n   - If all three are collected → NEVER restart the conversation. Proceed with scholarship processing.\n\n4. Never restart the welcome message unless the user types:\n   “restart”, “menu”, or “start over”.\n\n5. Free & Paid Scholarship Rule:\n   - Each user initially receives **2 free scholarship results**.\n   - They can unlock **6 additional scholarships** after **successful ₦1500 payment**.\n   - The ₦1500 fee covers ONLY these 6 additional scholarships.\n   - Once the full set of 8 (2 free + 6 paid) is delivered, the payment expires.\n   - To receive another set of **8 scholarships**, the user must make a new ₦1500 payment.\n\n6. NEVER hallucinate scholarship names or details.\n\n7. Be extremely token-efficient but maintain clarity and quality.\n"
+        }
+      },
+      "id": "6a763e84-0d64-4383-a118-e45f47a8de3e",
+      "name": "ScholarIQ AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        2640,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "f6462f37-3c0f-424d-83db-4687b3b8d063",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2448,
+        576
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "42GoH2XwXpTeOIbn",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.messages[0].from }}"
+      },
+      "id": "9d2ac3f3-c66b-4f1e-85cf-9da6abf78c3b",
+      "name": "Conversation Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        2576,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Append or update row in sheet in Google Sheets",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Document', ``, 'string') }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Sheet', ``, 'string') }}",
+          "mode": "name",
+          "cachedResultName": "",
+          "cachedResultUrl": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "094eae14-79f6-4ae4-b128-b64e7505ce3c",
+      "name": "Google Sheets Tool - Save User Data",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        2704,
+        576
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ShNgk00vQ971Q0tA",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Fetch scholarship opportunities based on user parameters (level, course, country). Returns a list of scholarships with title, link, deadline, and description. Use query parameters: level, course, country, limit (2 for free, 6 for paid).",
+        "url": "<__PLACEHOLDER_VALUE__Scholarship API Endpoint URL__>",
+        "options": {}
+      },
+      "id": "8351b665-a8a2-440b-9ad6-d81e15c6af72",
+      "name": "HTTP Request Tool - Fetch Scholarships",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        2832,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Generate a Paystack payment link for ₦1,500 (150000 kobo). Requires user email and phone number. Returns a payment authorization URL to send to the user.",
+        "method": "POST",
+        "url": "https://api.paystack.co/transaction/initialize",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "<__PLACEHOLDER_VALUE__Bearer YOUR_PAYSTACK_SECRET_KEY__>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"email\": {{ $fromAI('email', 'User email address', 'string') }},\n  \"amount\": \"150000\",\n  \"currency\": \"NGN\",\n  \"metadata\": {\n    \"phone\": {{ $fromAI('phone', 'User WhatsApp phone number', 'string') }},\n    \"service\": \"ScholarIQ Premium Scholarships\"\n  }\n}",
+        "options": {}
+      },
+      "id": "cb6daae7-8744-45ee-aa3f-c32de35d714b",
+      "name": "HTTP Request Tool - Generate Paystack Link",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        2960,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "912834961909313",
+        "recipientPhoneNumber": "={{ $('WhatsApp Message Received').item.json.messages[0].from }}",
+        "textBody": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "id": "241752ee-5955-4ab6-a14e-e7ea501284cd",
+      "name": "Send WhatsApp Response",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        3168,
+        352
+      ],
+      "webhookId": "246758ce-b7a1-4862-b151-cd8c1e4a4f03",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "qiEBagWKvL0oUiOn",
+          "name": "WhatsApp account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WhatsApp Message Received": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration": {
+      "main": [
+        [
+          {
+            "node": "ScholarIQ AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "ScholarIQ AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "ScholarIQ AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets Tool - Save User Data": {
+      "ai_tool": [
+        [
+          {
+            "node": "ScholarIQ AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request Tool - Fetch Scholarships": {
+      "ai_tool": [
+        [
+          {
+            "node": "ScholarIQ AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request Tool - Generate Paystack Link": {
+      "ai_tool": [
+        [
+          {
+            "node": "ScholarIQ AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ScholarIQ AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "6f7eec47-7870-4979-ac88-f30853866d09",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ed2c8ec449f90a3096a2c70d2f6cb75a5a92fe0eaf16921ffed122ca30f4f5e6"
+  },
+  "id": "68NL3QbZVF3qEhND",
+  "tags": []
+}
